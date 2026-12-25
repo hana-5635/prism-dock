@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism Dock</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+html,body{background:transparent;overflow:hidden;height:100%}
+.stage{position:relative;height:100vh;color:#e9f8f2;user-select:none;-webkit-user-select:none}
+.stage.dawn{color:#10261f}
+.panel{position:absolute;left:50%;bottom:104px;transform:translate(-50%,18px) scale(.95);width:min(440px,93%);background:rgba(10,28,25,.82);border:1px solid rgba(120,240,210,.28);border-radius:22px;backdrop-filter:blur(22px);box-shadow:0 24px 60px rgba(0,0,0,.55);padding:18px;opacity:0;pointer-events:none;transition:all .55s cubic-bezier(.34,1.45,.64,1);z-index:5}
+.stage.dawn .panel{background:rgba(255,255,255,.88)}
+.panel.open{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+.panel h2{font-size:15px}.panel .sub{font-size:11px;color:#8fb0a5;margin-top:3px;word-break:break-all}
+.apps{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:16px;text-align:center}
+.app{cursor:pointer}.app.hide{display:none}
+.app .ic{width:46px;height:46px;margin:0 auto;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;color:#06201c;transition:transform .4s cubic-bezier(.34,1.8,.64,1)}
+.app:hover .ic{transform:translateY(-4px) scale(1.1)}
+.app span{display:block;font-size:10px;margin-top:6px;opacity:.85}
+.search{margin-top:16px;width:100%;background:rgba(128,180,165,.12);border:1px solid rgba(140,200,185,.25);border-radius:12px;padding:10px 14px;font-size:12px;color:inherit;outline:none}
+.dockwrap{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;align-items:flex-end;gap:10px;z-index:6;padding:26px 10px 4px;transition:transform .55s cubic-bezier(.34,1.3,.64,1),opacity .4s}
+.dockwrap.hidden{transform:translateY(86px);opacity:0}
+.island{display:flex;align-items:flex-end;gap:4px;background:rgba(10,28,25,.62);border:1px solid rgba(190,255,235,.16);border-radius:22px;padding:8px 10px;backdrop-filter:blur(20px);box-shadow:0 16px 40px rgba(0,0,0,.5);position:relative}
+.stage.dawn .island,.stage.dawn .pill{background:rgba(255,255,255,.72);border-color:rgba(20,90,75,.16)}
+.island:before{content:"";position:absolute;inset:-1px;border-radius:23px;padding:1px;background:linear-gradient(120deg,rgba(79,224,192,.55),rgba(95,201,255,.25),rgba(255,122,138,.4),rgba(255,194,102,.35));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.di{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;color:#06201c;cursor:pointer;transform-origin:bottom center;position:relative;flex:none;will-change:transform}
+.di .run{position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:#4fe0c0;box-shadow:0 0 6px #4fe0c0}
+.tip{position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%) translateY(4px);background:rgba(10,28,25,.9);color:#e9f8f2;font-size:11px;padding:5px 11px;border-radius:999px;white-space:nowrap;opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.34,1.5,.64,1);border:1px solid rgba(190,255,235,.2);z-index:9}
+.di:hover .tip{opacity:1;transform:translateX(-50%) translateY(0)}
+.pill{display:flex;align-items:center;gap:9px;background:rgba(10,28,25,.62);border:1px solid rgba(190,255,235,.16);border-radius:999px;padding:8px 16px 8px 10px;backdrop-filter:blur(20px);box-shadow:0 16px 40px rgba(0,0,0,.5);cursor:pointer;flex:none;transition:transform .45s cubic-bezier(.34,1.6,.64,1)}
+.pill:hover{transform:translateY(-3px)}
+.disc{width:30px;height:30px;border-radius:50%;background:conic-gradient(#4fe0c0,#5fc9ff,#ff7a8a,#ffc266,#4fe0c0);animation:spin 6s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pill .t{font-size:12px;font-weight:600;white-space:nowrap}.pill .a{font-size:10px;color:#8fb0a5;white-space:nowrap}
+.bars{display:flex;align-items:flex-end;gap:2px;height:14px}
+.bars i{width:3px;background:#4fe0c0;border-radius:2px;animation:eq .9s ease-in-out infinite alternate}
+.bars i:nth-child(2){animation-delay:.2s}.bars i:nth-child(3){animation-delay:.4s}.bars i:nth-child(4){animation-delay:.1s}
+@keyframes eq{from{height:4px}to{height:14px}}
+.clock{text-align:center;padding:2px 8px;flex:none;cursor:pointer}
+.clock .time{font-size:15px;font-weight:600;line-height:1.1}.clock .date{font-size:9px;color:#8fb0a5;letter-spacing:.08em}
+.toast{position:absolute;bottom:104px;left:50%;transform:translate(-50%,8px);background:rgba(10,28,25,.9);color:#e9f8f2;border:1px solid rgba(120,240,210,.35);font-size:12px;padding:8px 16px;border-radius:999px;opacity:0;transition:all .45s cubic-bezier(.34,1.5,.64,1);z-index:8;pointer-events:none;max-width:92%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="toast" id="toast"></div>
+  <div class="panel" id="panel">
+    <h2 id="panelTitle">开始</h2><div class="sub" id="panelSub">棱镜玻璃 · 弹性动画</div>
+    <div class="apps" id="apps"></div>
+    <input class="search" id="search" placeholder="搜索应用…">
+  </div>
+  <div class="dockwrap" id="dockwrap">
+    <div class="island" id="dock"></div>
+    <div class="pill" id="pill" title="音乐（第一版静态显示）"><div class="disc"></div><div><div class="t">音乐</div><div class="a">点开面板</div></div><div class="bars"><i></i><i></i><i></i><i></i></div></div>
+    <div class="island"><div class="clock" id="clockBox" title="点我切换青瓷夜幕 / 晨雾"><div class="time" id="clock">--:--</div><div class="date" id="date">—</div></div></div>
+  </div>
+</div>
+<script>
+var invoke = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
+  ? window.__TAURI__.core.invoke.bind(window.__TAURI__.core)
+  : function(){ return Promise.reject(new Error('not in Tauri')); };
+
+var FALLBACK = { theme:'night', apps:[
+  {name:'开始',icon:'◆',gradient:'linear-gradient(135deg,#4fe0c0,#5fc9ff)',path:'',action:'panel',running:true},
+  {name:'资源管理器',icon:'▣',gradient:'linear-gradient(135deg,#ffc266,#ff9f5a)',path:'explorer.exe',running:true},
+  {name:'记事本',icon:'✎',gradient:'linear-gradient(135deg,#e9f8f2,#8fb0a5)',path:'notepad.exe'},
+  {name:'计算器',icon:'＋',gradient:'linear-gradient(135deg,#5fc9ff,#7a8aff)',path:'calc.exe'},
+  {name:'设置',icon:'⚙',gradient:'linear-gradient(135deg,#8fb0a5,#4fe0c0)',path:'ms-settings:'}
+]};
+
+var dock=document.getElementById('dock'), panel=document.getElementById('panel'),
+    wrap=document.getElementById('dockwrap'), grid=document.getElementById('apps'),
+    icons=[], configPath='';
+
+function toast(msg){
+  var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toast._h); toast._h=setTimeout(function(){t.classList.remove('show')},2400);
+}
+
+function launch(app){
+  if(app.action==='panel'){ togglePanel('开始','棱镜玻璃 · 弹性动画'); return; }
+  if(!app.path){ toast(app.name+' 没有配置启动路径'); return; }
+  invoke('launch_app',{path:app.path}).then(function(){
+    panel.classList.remove('open'); reportRects();
+  }).catch(function(e){ toast('启动失败：'+e); });
+}
+
+function build(cfg){
+  if(cfg.theme==='dawn') document.getElementById('stage').classList.add('dawn');
+  dock.innerHTML=''; grid.innerHTML=''; icons=[];
+  (cfg.apps||[]).forEach(function(a){
+    var d=document.createElement('div'); d.className='di'; d.style.background=a.gradient||'#4fe0c0';
+    d.innerHTML='<span>'+(a.icon||'◆')+'</span><span class="tip">'+a.name+'</span>'+(a.running?'<span class="run"></span>':'');
+    d.onclick=function(){ launch(a); };
+    dock.appendChild(d); icons.push(d);
+    if(a.action!=='panel'){
+      var g=document.createElement('div'); g.className='app'; g.dataset.name=a.name;
+      g.innerHTML='<div class="ic" style="background:'+(a.gradient||'#4fe0c0')+'">'+(a.icon||'◆')+'</div><span>'+a.name+'</span>';
+      g.onclick=function(){ launch(a); };
+      grid.appendChild(g);
+    }
+  });
+  startWave(); reportRects();
+}
+
+/* macOS 式放大波浪 */
+var scales=[], targets=[];
+function startWave(){
+  scales=icons.map(function(){return 1}); targets=icons.map(function(){return 1});
+}
+dock.addEventListener('pointermove',function(e){
+  icons.forEach(function(d,i){
+    var r=d.getBoundingClientRect(), cx=r.left+r.width/2, dist=Math.abs(e.clientX-cx);
+    targets[i]=1+0.55*Math.exp(-(dist*dist)/(2*46*46));
+  });
+});
+dock.addEventListener('pointerleave',function(){ targets=targets.map(function(){return 1}); });
+(function anim(){
+  icons.forEach(function(d,i){
+    if(scales[i]==null) return;
+    scales[i]+=(targets[i]-scales[i])*0.22;
+    var s=scales[i];
+    d.style.transform='translateY('+(-(s-1)*22)+'px) scale('+s+')';
+  });
+  requestAnimationFrame(anim);
+})();
+
+function togglePanel(t,s){
+  document.getElementById('panelTitle').textContent=t;
+  document.getElementById('panelSub').textContent=s;
+  panel.classList.toggle('open');
+  setTimeout(reportRects,60);
+}
+document.getElementById('pill').onclick=function(){
+  togglePanel('音乐','第一版静态显示，未接真实播放器');
+};
+document.getElementById('search').addEventListener('input',function(e){
+  var q=e.target.value.trim();
+  grid.querySelectorAll('.app').forEach(function(el){
+    el.classList.toggle('hide', !!q && el.dataset.name.indexOf(q)<0);
+  });
+});
+
+/* 自动隐藏：离开 2.5 秒沉下去；隐藏后底部 16px 热区仍可感应（见 reportRects） */
+var hideTimer;
+function armHide(){
+  clearTimeout(hideTimer);
+  hideTimer=setTimeout(function(){
+    if(!panel.classList.contains('open')){ wrap.classList.add('hidden'); setTimeout(reportRects,80); }
+  },2500);
+}
+wrap.addEventListener('pointerenter',function(){ clearTimeout(hideTimer); wrap.classList.remove('hidden'); reportRects(); });
+wrap.addEventListener('pointerleave',armHide);
+panel.addEventListener('pointerenter',function(){ clearTimeout(hideTimer); });
+panel.addEventListener('pointerleave',armHide);
+armHide();
+
+/* 把可交互区域报告给 Rust，透明区域点击穿透 */
+function rectOf(el){
+  var r=el.getBoundingClientRect();
+  return {x:r.left, y:r.top, w:r.width, h:r.height};
+}
+function reportRects(){
+  var rects=[];
+  if(wrap.classList.contains('hidden')){
+    rects.push({x:0, y:window.innerHeight-16, w:window.innerWidth, h:16});
+  } else {
+    rects.push(rectOf(wrap));
+    if(panel.classList.contains('open')) rects.push(rectOf(panel));
+  }
+  invoke('set_hit_rects',{rects:rects}).catch(function(){});
+}
+window.addEventListener('resize',reportRects);
+setInterval(reportRects,1500);
+
+document.getElementById('clockBox').onclick=function(){
+  var st=document.getElementById('stage'); st.classList.toggle('dawn');
+  toast(st.classList.contains('dawn')?'晨雾主题':'青瓷夜幕');
+};
+function tick(){
+  var n=new Date(), p=function(x){return String(x).padStart(2,'0')};
+  document.getElementById('clock').textContent=p(n.getHours())+':'+p(n.getMinutes());
+  document.getElementById('date').textContent=(n.getMonth()+1)+'月'+n.getDate()+'日';
+}
+tick(); setInterval(tick,10000);
+
+invoke('get_config').then(function(text){
+  build(JSON.parse(text));
+}).catch(function(){ build(FALLBACK); });
+invoke('config_file_path').then(function(p){ configPath=p; }).catch(function(){});
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+name: Build Prism Dock (Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build release exe
+        working-directory: src-tauri
+        run: cargo build --release
+
+      - name: Stage exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-release | Out-Null
+          Copy-Item src-tauri/target/release/prism-dock.exe dist-release/PrismDock.exe
+          Get-Item dist-release/PrismDock.exe | Select-Object Name, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrismDock-windows-x64
+          path: dist-release/PrismDock.exe
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME dist-release/PrismDock.exe `
+            --title "Prism Dock $env:GITHUB_REF_NAME" `
+            --notes "Prism Dock Windows x64 免安装版：下载 PrismDock.exe 双击运行。首次运行若被 SmartScreen 拦截，点「更多信息」→「仍要运行」。配置文件在 %APPDATA%\com.jesus.prismdock\config.json，改完重启程序生效。退出：右键系统托盘图标 → 退出。" `
+            --verify-tag
